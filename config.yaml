@@ -1,0 +1,11 @@
+timezone: Europe/Paris
+leagues: {E0: Premier League, F1: Ligue 1}   # add D1, SP1, I1 later
+history_seasons: 3
+model: {version: FE-01.0, half_life_days: 180, shrinkage: 2.0, min_matches: 10, max_goals: 12}
+value:
+  min_ev: 0.05            # minimum adjusted expected value
+  model_weight: 0.5       # 0 = trust the market only, 1 = trust the model only
+  suspicious_ev: 0.25     # an edge this big is more likely an error
+  odds_max_age_hours: 96
+  max_odds: 6.0
+paper: {bankroll: 100.0, stake: 1.0}

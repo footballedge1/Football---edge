@@ -1,0 +1,108 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Football Edge">
+<title>Football Edge</title><style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#14201b;--mut:#62706a;--line:#dfe5e2;--acc:#0b7a4b;--good:#0b7a4b;--warn:#946200;--bad:#a33a32;--draw:#9aa7a1}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1311;--card:#161e1b;--ink:#eaf1ee;--mut:#93a39c;--line:#27332e;--acc:#3ecf8e;--good:#3ecf8e;--warn:#e3ad45;--bad:#ef7d73;--draw:#5d6b65}}
+:root[data-theme=dark]{--bg:#0d1311;--card:#161e1b;--ink:#eaf1ee;--mut:#93a39c;--line:#27332e;--acc:#3ecf8e;--good:#3ecf8e;--warn:#e3ad45;--bad:#ef7d73;--draw:#5d6b65}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:12px 16px calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:6px 0;letter-spacing:.02em}h2{font-size:17px;margin:22px 0 8px}h3{font-size:14px;margin:14px 0 4px}
+.mut{color:var(--mut);font-size:13px}
+.banner{border:2px solid var(--warn);border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:600}
+nav{display:flex;gap:6px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;z-index:1}
+nav button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-height:44px;font:600 13px system-ui}
+nav button.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+section{display:none}section.on{display:block}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;min-width:0}
+.grid .card{margin:0}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tag{font-size:11px;font-weight:700;border:1px solid currentColor;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.VALUE{color:var(--good)}.MONITOR{color:var(--warn)}.AVOID{color:var(--bad)}
+.bar{display:flex;height:8px;border-radius:9px;overflow:hidden;margin:8px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;min-width:0}
+.stat b{display:block;font-size:18px}
+summary{cursor:pointer;color:var(--acc);font-weight:600;padding:10px 0 2px;min-height:44px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}
+</style></head><body><main>
+{% macro pc(x) %}{{ "%.0f"|format(100*x) }}%{% endmacro %}
+{% macro sg(x) %}{{ "%+.1f"|format(100*x) }}%{% endmacro %}
+<h1>FOOTBALL <span style="color:var(--acc)">EDGE</span></h1>
+<div class="mut">{{ cfg.model.version }} · updated {{ generated }} (Paris)</div>
+{% if synthetic %}<div class="banner">SYNTHETIC DEMO DATA. Teams, results and odds are invented. Nothing here is a real prediction or a betting signal.</div>{% endif %}
+<div class="banner" id="old" hidden>This page has not updated for over 36 hours. Do not rely on its odds.</div>
+<nav><button class="on" data-t="today">Matches</button><button data-t="perf">Paper bets</button><button data-t="test">Backtest</button><button data-t="health">Status</button></nav>
+
+<section id="today" class="on">
+{% set n = matches|selectattr('label','equalto','VALUE CANDIDATE')|list|length %}
+<p><b>{{ matches|length }} upcoming matches · {{ n }} value candidate{{ '' if n==1 else 's' }}.</b> <span class="mut">Zero is a normal result. A candidate is something to check, not a tip.</span></p>
+{% if not bt or bt.test.model.log_loss >= bt.test.market.log_loss %}<div class="banner">No proven edge: the backtest does not show the model beating the market. Treat every candidate as paper-only.</div>{% endif %}
+<div class="grid">{% for m in matches %}
+<article class="card">
+<div class="row"><span class="mut">{{ m.league }}<br>{{ m.kickoff }}</span><span class="tag {{ m.label.split()[0] }}">{{ m.label }}</span></div>
+<h3>{{ m.home.name }} v {{ m.away.name }}</h3>
+<div class="bar"><span style="width:{{100*m.p.H}}%;background:var(--acc)"></span><span style="width:{{100*m.p.D}}%;background:var(--draw)"></span><span style="width:{{100*m.p.A}}%;background:var(--warn)"></span></div>
+<div class="row mut"><span>Home {{ pc(m.p.H) }}</span><span>Draw {{ pc(m.p.D) }}</span><span>Away {{ pc(m.p.A) }}</span></div>
+<div class="mut">Expected goals {{ "%.2f"|format(m.xg[0]) }} – {{ "%.2f"|format(m.xg[1]) }} (model estimate)</div>
+{% if m.best %}<div><b>{{ names[m.best.selection] }}</b> at {{ "%.2f"|format(m.best.price) }} · adjusted EV {{ sg(m.best.ev) }}</div><div class="mut">{{ m.best.why }}</div>{% else %}<div class="mut">No odds available, so no value assessment.</div>{% endif %}
+<details><summary>Full analysis</summary>
+<h3>Model</h3><div>Over 2.5: {{ pc(m.p.O25) }} · Under 2.5: {{ pc(m.p.U25) }} · Both teams score: {{ pc(m.p.BTTS) }}</div>
+<div class="mut">Probabilities come from a Poisson score grid built on the two expected-goal figures, which reflect each side's attack, the opponent's defence, home advantage and league scoring, with recent matches weighted more.</div>
+{% if m.a %}<h3>Market comparison</h3><div class="scroll"><table><tr><th>Bet</th><th>Odds</th><th>Implied</th><th>Market</th><th>Model</th><th>Blend</th><th>EV</th></tr>
+{% for a in m.a %}<tr><td>{{ names[a.selection] }}</td><td>{{ "%.2f"|format(a.price) }}</td><td>{{ pc(a.implied) }}</td><td>{{ pc(a.fair) }}</td><td>{{ pc(a.model) }}</td><td>{{ pc(a.adjusted) }}</td><td>{{ sg(a.ev) }}</td></tr>{% endfor %}</table></div>
+<div class="mut">Market = probability with the bookmaker margin removed. Blend and EV mix model and market.</div>
+{% for a in m.a %}<div class="mut"><b class="{{ a.label.split()[0] }}">{{ names[a.selection] }}: {{ a.label }}.</b> {{ a.why }}</div>{% endfor %}{% endif %}
+{% for t in [m.home, m.away] %}<h3>{{ t.name }} · last 5: {{ t.form|join(' ') }}</h3><div class="scroll"><table><tr><th>Last 38</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Scored</th><th>Conceded</th></tr>
+{% for s in t.split %}<tr><td>{{ s.side }}</td><td>{{ s.n }}</td><td>{{ s.w }}</td><td>{{ s.d }}</td><td>{{ s.l }}</td><td>{{ "%.2f"|format(s.gf) }}</td><td>{{ "%.2f"|format(s.ga) }}</td></tr>{% endfor %}</table></div>{% endfor %}
+<h3>Data warnings</h3>{% for w in m.quality.warnings %}<div class="mut">• {{ w }}</div>{% endfor %}
+<div class="mut">Predicted {{ m.made }}</div>
+</details></article>
+{% else %}<p>No upcoming matches in the next 8 days.</p>{% endfor %}</div></section>
+
+<section id="perf">
+<h2>Paper trading</h2>
+{% if synthetic %}<p class="mut">A replay of the last 8 weeks of invented data, to show the workflow. It does not count towards the 8–12 weeks of real paper trading. Any profit here comes from invented odds and says nothing about real betting.</p>{% endif %}
+<div class="stats"><div class="stat">Balance<b>€{{ "%.2f"|format(balance) }}</b></div><div class="stat">Profit<b>{{ "+" if perf.money.profit >= 0 else "−" }}€{{ "%.2f"|format(perf.money.profit|abs) }}</b></div><div class="stat">ROI<b>{{ sg(perf.money.roi) if perf.money.roi is not none else '–' }}</b></div>
+<div class="stat">Settled bets<b>{{ perf.money.n }}</b></div><div class="stat">Max drawdown<b>€{{ "%.2f"|format(perf.money.drawdown) }}</b></div><div class="stat">Closing line value<b>{{ sg(perf.clv) if perf.clv is not none else '–' }}</b></div></div>
+{% if perf.money.ci %}<p class="mut">Rough 95% range for ROI: {{ sg(perf.money.ci[0]) }} to {{ sg(perf.money.ci[1]) }}. If this includes zero, the result cannot be told apart from luck.</p>{% endif %}
+<p class="mut">{{ perf.total_predictions }} predictions stored · {{ perf.candidates }} value-candidate assessments. Every rejected one is kept too.</p>
+<h2>Prediction quality</h2>
+{% if perf.model %}<div class="card scroll"><table><tr><th>{{ perf.model.n }} matches</th><th>Model</th><th>Market</th></tr>
+<tr><td>Accuracy</td><td>{{ pc(perf.model.accuracy) }}</td><td>{{ pc(perf.market.accuracy) }}</td></tr>
+<tr><td>Brier (lower is better)</td><td>{{ "%.3f"|format(perf.model.brier) }}</td><td>{{ "%.3f"|format(perf.market.brier) }}</td></tr>
+<tr><td>Log loss (lower is better)</td><td>{{ "%.3f"|format(perf.model.log_loss) }}</td><td>{{ "%.3f"|format(perf.market.log_loss) }}</td></tr></table></div>
+<h3>Calibration</h3><div class="card scroll"><table><tr><th>Forecast</th><th>Cases</th><th>Average said</th><th>Happened</th></tr>{% for c in perf.calibration %}<tr><td>{{ c.range }}</td><td>{{ c.n }}</td><td>{{ pc(c.predicted) }}</td><td>{{ pc(c.actual) }}</td></tr>{% endfor %}</table></div>
+{% else %}<p>No finished predictions yet.</p>{% endif %}
+<h2>Simulated bets</h2><div class="card scroll"><table><tr><th>Match</th><th>Bet</th><th>Odds</th><th>Result</th></tr>
+{% for b in perf.bets|reverse %}<tr><td>{{ b.when }} {{ b.home.replace('Syn ','') }} v {{ b.away.replace('Syn ','') }}</td><td>{{ names[b.selection] }}</td><td>{{ "%.2f"|format(b.price) }}</td><td class="{{ 'MONITOR' if not b.settled else 'VALUE' if b.won else 'AVOID' }}">{{ 'Open' if not b.settled else ('Won €%+.2f'|format(b.profit)) if b.won else ('Lost €%+.2f'|format(b.profit)) }}</td></tr>
+{% else %}<tr><td>No bets yet.</td></tr>{% endfor %}</table></div></section>
+
+<section id="test">
+<h2>Historical backtest</h2>
+{% if bt %}<p class="mut">Each week predicted only from earlier matches. Settings chosen on validation ({{ bt.split[0] }} to {{ bt.split[1] }}, half-life {{ bt.half_life }} days), then measured once on test ({{ bt.split[1] }} to {{ bt.split[2] }}). Assumes the recorded pre-match price could be taken. Live predictions use the half-life in the settings file ({{ cfg.model.half_life_days }} days).</p>
+<div class="card scroll"><table><tr><th></th><th>Validation</th><th>Test</th></tr>
+{% for label, f in [('Model log loss', 'model'), ('Market log loss', 'market')] %}<tr><td>{{ label }}</td><td>{{ "%.4f"|format(bt.validation[f].log_loss) }}</td><td>{{ "%.4f"|format(bt.test[f].log_loss) }}</td></tr>{% endfor %}
+<tr><td>Model Brier</td><td>{{ "%.4f"|format(bt.validation.model.brier) }}</td><td>{{ "%.4f"|format(bt.test.model.brier) }}</td></tr>
+<tr><td>Market Brier</td><td>{{ "%.4f"|format(bt.validation.market.brier) }}</td><td>{{ "%.4f"|format(bt.test.market.brier) }}</td></tr>
+<tr><td>Bets</td><td>{{ bt.validation.money.n }}</td><td>{{ bt.test.money.n }}</td></tr>
+<tr><td>ROI</td>{% for r in [bt.validation, bt.test] %}<td>{{ sg(r.money.roi) if r.money.roi is not none else '–' }}</td>{% endfor %}</tr>
+<tr><td>Max drawdown</td><td>€{{ "%.2f"|format(bt.validation.money.drawdown) }}</td><td>€{{ "%.2f"|format(bt.test.money.drawdown) }}</td></tr></table></div>
+<div class="banner">{{ 'The model forecast WORSE than the market on the test period. There is no evidence of an edge.' if bt.test.model.log_loss >= bt.test.market.log_loss else 'The model scored better than the market on this test. That alone does not prove an edge.' }}</div>
+{% else %}<p>Not enough history yet.</p>{% endif %}</section>
+
+<section id="health">
+<h2>System status</h2><div class="card">
+<div>Model: <b>{{ cfg.model.version }}</b></div><div>Last data download: {{ last_update }}</div><div>Last prediction run: {{ last_pred }}</div>
+<div>Model vs market: {{ 'WARNING: model is doing worse than the market' if worse else 'no deterioration flag' }}</div></div>
+<h3>Download or model failures</h3>{% for f in failures %}<div class="card mut">{{ f.step }}: {{ f.detail }}</div>{% else %}<p class="mut">None in the latest run.</p>{% endfor %}
+<h3>Not yet available</h3><p class="mut">xG, injuries, suspensions, lineups, live odds and notifications.</p>
+<h3>Settings</h3><p class="mut">Minimum adjusted EV {{ pc(cfg.value.min_ev) }} · model weight {{ pc(cfg.value.model_weight) }} · flat stake €{{ cfg.paper.stake }} · this system never places bets.</p></section>
+</main><script>
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));
+ b.classList.add('on');document.getElementById(b.dataset.t).classList.add('on');scrollTo(0,0)});
+if({{ 'false' if synthetic else 'true' }}&&Date.now()-Date.parse('{{ generated_utc }}')>36*36e5)document.getElementById('old').hidden=false;
+</script></body></html>

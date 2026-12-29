@@ -1,0 +1,20 @@
+# Demo mode only: publishes SYNTHETIC data, started by hand.
+# Real downloads stay off until the data source's terms are settled (see README).
+name: Publish Football Edge demo
+on: {workflow_dispatch: {}}
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: false}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m footballedge.run demo
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - uses: actions/deploy-pages@v4
